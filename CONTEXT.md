@@ -93,7 +93,7 @@ Error mapping (GlobalExceptionHandler, IExceptionHandler, ProblemDetails JSON):
   WrongPasswordException -> 400, CorruptedFileException -> 422, anything else -> 500 with a generic message.
 
 ## Progress
-Phase 1: not done
+Phase 1: done
 Phase 2: not done
 Phase 3: not done
 Phase 4: not done

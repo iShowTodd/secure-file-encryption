@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http.Features;
+using SecureFileApi.Interfaces;
 using SecureFileApi.Middleware;
 using SecureFileApi.Options;
+using SecureFileApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +27,9 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+builder.Services.AddScoped<IHashService, HashService>();
+builder.Services.AddScoped<IKeyDerivationService, KeyDerivationService>();
 
 builder.Services.AddCors(options =>
 {
