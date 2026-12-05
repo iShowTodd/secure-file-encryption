@@ -31,6 +31,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddScoped<IHashService, HashService>();
 builder.Services.AddScoped<IKeyDerivationService, KeyDerivationService>();
 builder.Services.AddScoped<ICryptoService, AesService>();
+builder.Services.AddScoped<ICryptoService, DesService>();
 builder.Services.AddScoped<CryptoServiceResolver>();
 
 builder.Services.AddCors(options =>

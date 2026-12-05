@@ -95,7 +95,7 @@ Error mapping (GlobalExceptionHandler, IExceptionHandler, ProblemDetails JSON):
 ## Progress
 Phase 1: done
 Phase 2: done
-Phase 3: not done
+Phase 3: done
 Phase 4: not done
 Phase 5: not done
 Phase 6: not done
