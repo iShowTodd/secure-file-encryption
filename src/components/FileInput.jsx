@@ -23,7 +23,10 @@ function FileInput({ label, file, onChange }) {
         className="block w-full cursor-pointer rounded border border-gray-300 bg-white text-sm text-gray-700 file:mr-4 file:cursor-pointer file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-blue-700 hover:file:bg-blue-100"
       />
       {file && (
-        <p className="mt-1 text-xs text-gray-500">
+        <p
+          title={`${file.name} (${formatSize(file.size)})`}
+          className="mt-1 truncate text-xs text-gray-500"
+        >
           {file.name} ({formatSize(file.size)})
         </p>
       )}

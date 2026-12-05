@@ -84,70 +84,70 @@ function CompareTab() {
             <table className="w-full border-collapse text-left text-sm">
               <thead className="bg-gray-50 text-gray-700">
                 <tr>
-                  <th className="border-b border-gray-200 px-3 py-2 font-semibold">
+                  <th className="border-b border-gray-200 px-2.5 py-2 font-semibold sm:px-3">
                     Metric
                   </th>
-                  <th className="border-b border-gray-200 px-3 py-2 font-semibold">
+                  <th className="border-b border-gray-200 px-2.5 py-2 font-semibold sm:px-3">
                     AES
                   </th>
-                  <th className="border-b border-gray-200 px-3 py-2 font-semibold">
+                  <th className="border-b border-gray-200 px-2.5 py-2 font-semibold sm:px-3">
                     DES
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 <tr>
-                  <td className="px-3 py-2 text-gray-700">Encrypt time (ms)</td>
+                  <td className="px-2.5 py-2 text-gray-700 sm:px-3">Encrypt time (ms)</td>
                   <td
-                    className={`px-3 py-2 ${aesEncryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
+                    className={`px-2.5 py-2 sm:px-3 ${aesEncryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
                   >
                     {result.aes.encryptTimeMs.toFixed(2)}
                   </td>
                   <td
-                    className={`px-3 py-2 ${desEncryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
+                    className={`px-2.5 py-2 sm:px-3 ${desEncryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
                   >
                     {result.des.encryptTimeMs.toFixed(2)}
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-3 py-2 text-gray-700">Decrypt time (ms)</td>
+                  <td className="px-2.5 py-2 text-gray-700 sm:px-3">Decrypt time (ms)</td>
                   <td
-                    className={`px-3 py-2 ${aesDecryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
+                    className={`px-2.5 py-2 sm:px-3 ${aesDecryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
                   >
                     {result.aes.decryptTimeMs.toFixed(2)}
                   </td>
                   <td
-                    className={`px-3 py-2 ${desDecryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
+                    className={`px-2.5 py-2 sm:px-3 ${desDecryptFaster ? 'bg-green-50 font-semibold text-green-700' : 'text-gray-900'}`}
                   >
                     {result.des.decryptTimeMs.toFixed(2)}
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-3 py-2 text-gray-700">
+                  <td className="px-2.5 py-2 text-gray-700 sm:px-3">
                     Encrypted size (bytes)
                   </td>
-                  <td className="px-3 py-2 text-gray-900">
+                  <td className="px-2.5 py-2 text-gray-900 sm:px-3">
                     {result.aes.encryptedSizeBytes.toLocaleString()}
                   </td>
-                  <td className="px-3 py-2 text-gray-900">
+                  <td className="px-2.5 py-2 text-gray-900 sm:px-3">
                     {result.des.encryptedSizeBytes.toLocaleString()}
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-3 py-2 text-gray-700">Key size (bits)</td>
-                  <td className="px-3 py-2 text-gray-900">
+                  <td className="px-2.5 py-2 text-gray-700 sm:px-3">Key size (bits)</td>
+                  <td className="px-2.5 py-2 text-gray-900 sm:px-3">
                     {result.aes.keySizeBits}
                   </td>
-                  <td className="px-3 py-2 text-gray-900">
+                  <td className="px-2.5 py-2 text-gray-900 sm:px-3">
                     {result.des.keySizeBits}
                   </td>
                 </tr>
                 <tr>
-                  <td className="px-3 py-2 text-gray-700">Integrity check</td>
-                  <td className="px-3 py-2 text-gray-900">
+                  <td className="px-2.5 py-2 text-gray-700 sm:px-3">Integrity check</td>
+                  <td className="px-2.5 py-2 text-gray-900 sm:px-3">
                     {result.aes.integrityOk ? 'OK' : 'FAILED'}
                   </td>
-                  <td className="px-3 py-2 text-gray-900">
+                  <td className="px-2.5 py-2 text-gray-900 sm:px-3">
                     {result.des.integrityOk ? 'OK' : 'FAILED'}
                   </td>
                 </tr>

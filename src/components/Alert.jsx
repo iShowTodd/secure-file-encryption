@@ -11,7 +11,7 @@ function Alert({ type, message }) {
   return (
     <div
       role="alert"
-      className={`rounded border px-4 py-3 text-sm ${styles}`}
+      className={`break-words rounded border px-4 py-3 text-sm ${styles}`}
     >
       {message}
     </div>
