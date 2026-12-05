@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import Header from './components/Header.jsx'
 import TabBar from './components/TabBar.jsx'
+import DecryptTab from './tabs/DecryptTab.jsx'
+import EncryptTab from './tabs/EncryptTab.jsx'
 
 const TABS = ['Encrypt', 'Decrypt', 'Compare', 'Verify']
 
@@ -13,12 +15,8 @@ function App() {
         <Header />
         <TabBar tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
 
-        {activeTab === 'Encrypt' && (
-          <p className="text-sm text-gray-700">Encrypt tab coming soon</p>
-        )}
-        {activeTab === 'Decrypt' && (
-          <p className="text-sm text-gray-700">Decrypt tab coming soon</p>
-        )}
+        {activeTab === 'Encrypt' && <EncryptTab />}
+        {activeTab === 'Decrypt' && <DecryptTab />}
         {activeTab === 'Compare' && (
           <p className="text-sm text-gray-700">Compare tab coming soon</p>
         )}
