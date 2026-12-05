@@ -77,6 +77,6 @@ Downloads: response.blob() -> object URL -> temporary <a download> click -> revo
 
 Phase 1: done
 Phase 2: done
-Phase 3: not done
+Phase 3: done
 Phase 4: not done
 Phase 5: not done
