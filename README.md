@@ -11,7 +11,7 @@ React single-page UI (Vite + JavaScript + Tailwind CSS v4) for the `SecureFileAp
 
 1. Install frontend dependencies:
    ```bash
-   cd secure-file-frontend
+   cd frontend
    npm install
    ```
 2. Copy `.env.example` to `.env` and set the backend HTTP port (from `../backend/Properties/launchSettings.json` `"http"` profile, default `5168`):
@@ -33,7 +33,7 @@ React single-page UI (Vite + JavaScript + Tailwind CSS v4) for the `SecureFileAp
 
 2. **Terminal 2 — Start the frontend dev server:**
    ```bash
-   cd secure-file-frontend
+   cd frontend
    npm run dev
    ```
    Open the printed URL (`http://localhost:5173`) in your browser.
