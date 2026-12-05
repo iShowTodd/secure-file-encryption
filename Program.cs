@@ -33,6 +33,7 @@ builder.Services.AddScoped<IKeyDerivationService, KeyDerivationService>();
 builder.Services.AddScoped<ICryptoService, AesService>();
 builder.Services.AddScoped<ICryptoService, DesService>();
 builder.Services.AddScoped<CryptoServiceResolver>();
+builder.Services.AddScoped<IBenchmarkService, BenchmarkService>();
 
 builder.Services.AddCors(options =>
 {
