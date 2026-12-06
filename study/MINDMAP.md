@@ -91,27 +91,68 @@ mindmap
 
 ---
 
-## 2. Mermaid System Architecture Flowchart
+## 2. Mermaid System Architecture Flowchart (المعمارية الكاملة + Docker + .NET)
+
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
 
 ```mermaid
 flowchart LR
-    U["User Browser"] --> R["React UI (Vite + Tailwind, Port 3000 Nginx)"]
-    R -->|"POST multipart/form-data (cryptoApi.js)"| K["Kestrel + DevCors + Max 50MB"]
-    K --> C["CryptoController (/api/crypto/*)"]
-    C -->|"Exceptions"| E["GlobalExceptionHandler (400 / 422 / 500 ProblemDetails)"]
-    C -->|"encrypt / decrypt"| RES["CryptoServiceResolver"]
-    C -->|"compare"| BM["BenchmarkService (warmup + Stopwatch)"]
-    C -->|"verify"| HS["HashService"]
+    U["[THEORY] User Browser (Host)"] -->|"GET :3000"| NX["[CODE] Frontend Container (nginx:1-alpine :80 -> 3000)"]
+    NX -.->|"serves built React SPA"| U
+    U -->|"POST :8080 multipart/form-data (cryptoApi.js)"| K["[CODE] Backend Container (aspnet:10.0 :8080) + Kestrel 50MB + DevCors"]
+    K --> C["[CODE] CryptoController (/api/crypto/*)"]
+    C -->|"Exceptions"| E["[CODE] GlobalExceptionHandler (400 / 422 / 500 ProblemDetails)"]
+    C -->|"encrypt / decrypt"| RES["[CODE] CryptoServiceResolver"]
+    C -->|"compare"| BM["[CODE] BenchmarkService (warmup + Stopwatch)"]
+    C -->|"verify"| HS["[CODE] HashService"]
     BM --> RES
     BM --> HS
-    RES -->|"Algo=1"| AES["AesService (Key=32B, IV=16B)"]
-    RES -->|"Algo=2"| DES["DesService (Key=8B, IV=8B)"]
-    AES --> KDF["KeyDerivationService (PBKDF2 100k)"]
+    RES -->|"Algo=1"| AES["[CODE] AesService (Key=32B, IV=16B)"]
+    RES -->|"Algo=2"| DES["[CODE] DesService (Key=8B, IV=8B)"]
+    AES --> KDF["[CODE] KeyDerivationService (PBKDF2 100k)"]
     DES --> KDF
-    KDF -->|"Rfc2898DeriveBytes.Pbkdf2"| DOTNET[".NET System.Security.Cryptography"]
+    KDF -->|"Rfc2898DeriveBytes.Pbkdf2"| DOTNET["[LIBRARY] .NET System.Security.Cryptography"]
     AES -->|"Aes.Create / EncryptCbc / HMACSHA256 / FixedTimeEquals"| DOTNET
     DES -->|"DES.Create / EncryptCbc / HMACSHA256 / FixedTimeEquals"| DOTNET
     HS -->|"SHA256.HashData"| DOTNET
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class NX,K,C,E,RES,BM,HS,AES,DES,KDF code;
+    class U theory;
+    class DOTNET library;
+```
+
+### النسخة النصية للمعمارية الكاملة (ASCII System Architecture):
+```text
++--------------------+     GET :3000     +--------------------------------------+
+| [THEORY] Browser   | ----------------> | [CODE] frontend container            |
+| (runs React SPA)   | <---------------- | nginx:1-alpine (Port 80 -> 3000)     |
++--------------------+   static JS/CSS   +--------------------------------------+
+         |
+         | POST http://localhost:8080/api/crypto/{encrypt,decrypt,compare,verify}
+         v
++-------------------------------------------------------------------------------+
+| [CODE] backend container: dotnet/aspnet:10.0 (Port 8080 -> 8080, Env=Dev)     |
+|  Kestrel (50MB limit) + DevCors + GlobalExceptionHandler (400/422/500)        |
+|    '--> CryptoController                                                      |
+|           |-- encrypt/decrypt --> CryptoServiceResolver                       |
+|           |                         |-- 1: AesService (32B key, 16B IV) --+   |
+|           |                         '-- 2: DesService ( 8B key,  8B IV) --+   |
+|           |-- compare ----------> BenchmarkService (warm-up + Stopwatch)  |   |
+|           '-- verify -----------> HashService                             |   |
+|                                       |                                   |   |
+|                                       v                                   v   |
+|                              KeyDerivationService (PBKDF2 100k, 16B Salt)     |
++---------------------------------------|---------------------------------------+
+                                        | calls
+                                        v
++-------------------------------------------------------------------------------+
+| [LIBRARY] .NET System.Security.Cryptography (OpenSSL / CNG / AES-NI)          |
+|  Aes.Create, DES.Create, EncryptCbc/DecryptCbc(PKCS7),                        |
+|  Rfc2898DeriveBytes.Pbkdf2, RandomNumberGenerator, HMACSHA256,                |
+|  CryptographicOperations.FixedTimeEquals, SHA256.HashData                     |
++-------------------------------------------------------------------------------+
 ```
 
 ---

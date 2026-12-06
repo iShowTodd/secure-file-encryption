@@ -26,8 +26,8 @@ public class KeyDerivationService : IKeyDerivationService
             HashAlgorithmName.SHA256,
             encryptionKeySize + 32);
 
-        byte[] encryptionKey = derived[..encryptionKeySize];
-        byte[] hmacKey = derived[encryptionKeySize..];
+        byte[] encryptionKey = derived[..encryptionKeySize]; // Encrypt the file
+        byte[] hmacKey = derived[encryptionKeySize..]; // Integrare to make that its done efficiently
 
         return (encryptionKey, hmacKey);
     }

@@ -15,6 +15,11 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET System.Security.Cryptography`
+
+---
+
 ## 1. خريطة الفولدرات والملفات في `backend/`
 
 ```text
@@ -53,6 +58,38 @@ backend/
 ## 2. صورة الـ Dependency Injection (مين بياخد مين؟)
 
 `[CODE]` كل الاعتمادات متسجلة في `backend/Program.cs` (lines 12, 28-36):
+
+#### رسم توضيحي (Mermaid): شجرة الـ Dependency Injection
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    CFG["[CODE] appsettings.json ('Crypto') -> IOptions&lt;CryptoOptions&gt;"] --> KDF["[CODE] KeyDerivationService (IKeyDerivationService)"]
+    CFG --> AES["[CODE] AesService (ICryptoService)"]
+    CFG --> DES["[CODE] DesService (ICryptoService)"]
+    CFG --> CTRL["[CODE] CryptoController"]
+    KDF --> AES
+    KDF --> DES
+    AES --> ENUM["[CODE] IEnumerable&lt;ICryptoService&gt;"]
+    DES --> ENUM
+    ENUM --> RES["[CODE] CryptoServiceResolver"]
+    RES --> BM["[CODE] BenchmarkService (IBenchmarkService)"]
+    RES --> CTRL
+    HS["[CODE] HashService (IHashService)"] --> BM
+    HS --> CTRL
+    BM --> CTRL
+    KDF -.-> DOTNET["[LIBRARY] Rfc2898DeriveBytes.Pbkdf2"]
+    AES -.-> DOTNET2["[LIBRARY] Aes.Create + HMACSHA256 + FixedTimeEquals"]
+    DES -.-> DOTNET3["[LIBRARY] DES.Create + HMACSHA256 + FixedTimeEquals"]
+    HS -.-> DOTNET4["[LIBRARY] SHA256.HashData"]
+    LOG["[LIBRARY] ILogger + IProblemDetailsService"] --> GEH["[CODE] GlobalExceptionHandler (IExceptionHandler)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class CFG,KDF,AES,DES,ENUM,RES,BM,HS,CTRL,GEH code;
+    class DOTNET,DOTNET2,DOTNET3,DOTNET4,LOG library;
+```
+
+#### النسخة النصية (ASCII):
 
 ```text
 CryptoOptions (from appsettings.json "Crypto")
@@ -140,6 +177,31 @@ var (statusCode, title, detail) = exception switch
 - سطر 27: لو `WrongPasswordException` يرجع `400 Bad Request` وعنوان `"Wrong password"` والرسالة.
 - سطر 28: لو `CorruptedFileException` يرجع `422 Unprocessable Entity` وعنوان `"Corrupted file"` والرسالة.
 - سطر 29: أي خطأ تاني غير متوقع يرجع `500` برسالة عامة (ويسجله في الـ Logger في سطر 34) عشان ما يسربش Stack Trace للـ Client.
+
+#### رسم توضيحي: معالجة الأخطاء في `GlobalExceptionHandler`
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    EX["[CODE] Unhandled Exception in Pipeline"] --> SW{"[CODE] GlobalExceptionHandler.TryHandleAsync"}
+    SW -->|"WrongPasswordException"| R400["[CODE] HTTP 400 Bad Request ('Wrong password', detail)"]
+    SW -->|"CorruptedFileException"| R422["[CODE] HTTP 422 Unprocessable Entity ('Corrupted file', detail)"]
+    SW -->|"Any other Exception"| R500["[CODE] HTTP 500 ('Server error', generic msg + ILogger)"]
+    R400 --> PD["[LIBRARY] IProblemDetailsService -> RFC 7807 JSON"]
+    R422 --> PD
+    R500 --> PD
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class EX,SW,R400,R422,R500 code;
+    class PD library;
+```
+
+```text
+Exception thrown in Service/Resolver
+  |--> WrongPasswordException  --> 400 Bad Request          (ProblemDetails JSON)
+  |--> CorruptedFileException  --> 422 Unprocessable Entity (ProblemDetails JSON)
+  |--> Any other Exception     --> 500 Internal Server Err  (generic message, logged via ILogger)
+```
 
 ### د) الـ Interfaces (`backend/Interfaces/`)
 

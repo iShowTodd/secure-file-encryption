@@ -15,6 +15,11 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET System.Security.Cryptography`
+
+---
+
 ## 1. الوحدات الأساسية: Bit, Byte, Block, Plaintext, Ciphertext, Key
 
 ### Bit و Byte
@@ -39,6 +44,28 @@
   - في AES ده عبارة عن بلوك كامل (`16 bytes`) + `5 bytes` باقيين محتاجين padding عشان يكملوا بلوك تاني (`16 bytes`).
 - **في الكود:** `[CODE]` ثابت `BlockSize = 16` في `AesService` (`backend/Services/AesService.cs`)، وثابت `BlockSize = 8` في `DesService` (`backend/Services/DesService.cs`).
 
+#### رسم توضيحي: من البايت إلى البلوكات (21 bytes example)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    F["[CODE] File byte[] (21 bytes)"] --> A1["[THEORY] AES Block 1 (16B)"]
+    F --> A2["[THEORY] AES Block 2: 5B data + 11B PKCS7 (0x0B)"]
+    F --> D1["[THEORY] DES Block 1 (8B)"]
+    F --> D2["[THEORY] DES Block 2 (8B)"]
+    F --> D3["[THEORY] DES Block 3: 5B data + 3B PKCS7 (0x03)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    class F code;
+    class A1,A2,D1,D2,D3 theory;
+```
+
+```text
+21-byte file ("hello..." 21B):
+  AES (16B blocks): [ 16B Block 1 ][ 5B data + 11B pad (0x0B) ] = 32B ciphertext
+  DES (8B blocks) : [ 8B B1 ][ 8B B2 ][ 5B data + 3B pad (0x03) ] = 24B ciphertext
+```
+
 ---
 
 ## 2. Symmetric vs Asymmetric Encryption
@@ -49,6 +76,32 @@
 - **ليه الاتنين موجودين:** Symmetric سريع جداً على الملفات الكبيرة، بس مشكلته إزاي توصل المفتاح السري للطرف التاني بأمان. Asymmetric بيحل مشكلة تبادل المفتاح بس أبطأ بآلاف المرات وحجمه محدود.
 - **مثال رقمي صغير:** مفتاح AES طوله `256 bits` (`32 bytes`) وبيشفر ميجابايت في أجزاء من الثانية؛ مفتاح RSA المعادل له في القوة محتاج `3072+ bits` وما ينفعش يشفر ملف 1 MB مباشرة بفعالية.
 - **في الكود:** `[CODE]` مشروعنا كله **Symmetric** لأن هدفه تشفير الملفات بباسورد محلي/مشترك، وبيقارن بين `AES` و `DES` (`AlgorithmType` في `backend/Models/Enums/AlgorithmType.cs`).
+
+#### رسم توضيحي: Symmetric vs Asymmetric
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    subgraph SYM["[THEORY] Symmetric (AES / DES - Used in our project)"]
+        P1["[CODE] Plaintext"] --> E1["[LIBRARY] Encrypt(K)"] --> C1["Ciphertext"] --> D1["[LIBRARY] Decrypt(K)"] --> P2["Plaintext"]
+        K1["[THEORY] Same Secret Key K"] -.-> E1
+        K1 -.-> D1
+    end
+    subgraph ASYM["[THEORY] Asymmetric (RSA / ECC - Not used here)"]
+        P3["Plaintext"] --> E2["Encrypt(Public Key)"] --> C2["Ciphertext"] --> D2["Decrypt(Private Key)"] --> P4["Plaintext"]
+    end
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class P1 code;
+    class K1,C1,P2,P3,E2,C2,D2,P4 theory;
+    class E1,D1 library;
+```
+
+```text
+Symmetric (AES/DES):   Plaintext --[Encrypt with K]--> Ciphertext --[Decrypt with SAME K]--> Plaintext
+Asymmetric (RSA):      Plaintext --[Encrypt w/ Pub]--> Ciphertext --[Decrypt w/ Priv]-----> Plaintext
+```
 
 ---
 
@@ -63,6 +116,29 @@
   - Block cipher (AES, block = 16 bytes) يطلع `16 bytes` ciphertext بسبب الـ padding.
 - **في الكود:** `[CODE]` + `[LIBRARY]` بنستخدم `Aes.Create()` و `DES.Create()` مع `EncryptCbc(..., PaddingMode.PKCS7)` جوه `AesService` و `DesService`. (معلومة زيادة: ممكن تحويل Block cipher لـ Stream cipher باستخدام modes زي CTR أو CFB، لكن مشروعنا اختار CBC).
 
+#### رسم توضيحي: Block Cipher vs Stream Cipher (5-byte input)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    IN["[CODE] Input: 5 bytes"] --> BC["[THEORY] Block Cipher (AES 16B / DES 8B)"]
+    IN --> SC["[THEORY] Stream Cipher (ChaCha20 / CTR)"]
+    BC --> PAD["[LIBRARY] PKCS7 Pad -> 16B (AES) or 8B (DES)"] --> BOUT["Ciphertext: 16B / 8B"]
+    SC --> KS["[THEORY] XOR with 5B Keystream"] --> SOUT["Ciphertext: 5B (no padding)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class IN code;
+    class BC,SC,KS,BOUT,SOUT theory;
+    class PAD library;
+```
+
+```text
+5-byte input:
+  Block Cipher  --> [5B + PKCS7 Padding] --> Encrypt Block --> 16B (AES) or 8B (DES)
+  Stream Cipher --> [5B] XOR [5B Keystream] ---------------> 5B (exact length)
+```
+
 ---
 
 ## 4. Confusion and Diffusion
@@ -73,6 +149,26 @@
 - **ليه موجودين:** بدون Confusion المهاجم يحل معادلات خطية ويجيب المفتاح؛ بدون Diffusion المهاجم يلاحظ تغييرات محلية في الملف المشفر ويستنتج مكان التغيير في الأصل.
 - **مثال رقمي صغير:** في AES (128-bit)، لو غيرت آخر bit في `"hello"`، الـ 128 bit الناتجين بيتبدل منهم حوالي ~64 bits بشكل عشوائي تماماً.
 - **في الكود:** `[LIBRARY]` الـ Confusion (S-boxes) والـ Diffusion (Permutations / MixColumns) بيحصلوا بالكامل جوه تنفيذ .NET لـ `Aes.EncryptCbc` و `DES.EncryptCbc` — مش مكتوبين في كودنا.
+
+#### رسم توضيحي: Confusion & Diffusion (مبادئ Shannon)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    P["[THEORY] Plaintext + Key"] --> CONF["[LIBRARY] Confusion: Non-linear Substitution (S-boxes)"]
+    CONF --> DIFF["[LIBRARY] Diffusion: Spread bits (ShiftRows+MixColumns / P-box)"]
+    DIFF --> AV["[THEORY] Avalanche Effect: 1-bit flip -> ~50% output bits flip"]
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class P,AV theory;
+    class CONF,DIFF library;
+```
+
+```text
+Plaintext + Key
+   |--> [Confusion: S-boxes] (hides key-ciphertext relationship)
+   |--> [Diffusion: P-box / ShiftRows+MixColumns] (1 input bit flips ~50% output bits)
+```
 
 ---
 
@@ -101,6 +197,28 @@ public string ComputeSha256(byte[] data)
 - سطر 10: `[LIBRARY]` بتنادي `SHA256.HashData(data)` من .NET لحساب الـ 32 بايت hash.
 - سطر 11: بتحول الـ 32 بايت لنص Hex بحروف صغيرة (64 حرف) وترجعه. بيتستخدم في `CryptoController.Verify` وفي `BenchmarkService.Compare`.
 
+#### رسم توضيحي: دالة الهاش (`HashService.ComputeSha256`)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    D["[CODE] Any file byte[] (5B or 50MB)"] --> H["[LIBRARY] SHA256.HashData(data)"]
+    H --> HEX["[CODE] Convert.ToHexString().ToLowerInvariant()"]
+    HEX --> OUT["[THEORY] Fixed 32 bytes = 64 hex chars (One-way)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class D,HEX code;
+    class H library;
+    class OUT theory;
+```
+
+```text
+Any size byte[] ("hello" = 5B)
+   ---> [LIBRARY: SHA256.HashData] ---> 32 bytes ---> [CODE: ToHexString] ---> 64 hex chars
+   (Deterministic, One-way, Collision-resistant; 1-bit change flips ~50% of digest)
+```
+
 ---
 
 ## 6. Salt (الملح العشوائي)
@@ -121,6 +239,30 @@ public string ComputeSha256(byte[] data)
 - **مثال رقمي صغير:** أول بلوك من الملف `P1` = `68 65 6c ...`. لو `IV = c7 7c 7b ...`، بنعمل `P1 XOR IV` الأول وبعدين نشفر بالمفتاح `K`.
 - **في الكود:** `[CODE]` في `AesService.Encrypt` (`IvSize = 16`) و `DesService.Encrypt` (`IvSize = 8`) بيتولد بـ `RandomNumberGenerator.GetBytes(IvSize)`، ويتخزن مباشرة بعد الـ Salt في الملف المشفر.
 
+#### رسم توضيحي: دور الـ Salt مقابل دور الـ IV
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    PW["[CODE] Password"] --> KDF["[LIBRARY] PBKDF2 (100k, SHA256)"]
+    SALT["[LIBRARY] Random Salt 16B (public in header)"] --> KDF
+    KDF --> EK["[CODE] EncryptionKey (32B AES / 8B DES)"]
+    KDF --> HK["[CODE] HmacKey (32B)"]
+    IV["[LIBRARY] Random IV (16B AES / 8B DES, public in header)"] --> XOR["[THEORY] XOR with Block 1 (P1)"]
+    P1["[CODE] Plaintext Block 1"] --> XOR --> CIPH["[LIBRARY] Block Cipher (EncryptionKey)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class PW,EK,HK,P1 code;
+    class XOR theory;
+    class KDF,SALT,IV,CIPH library;
+```
+
+```text
+Salt (16B random, NOT secret) + Password ---> [PBKDF2] ---> Unique EncryptionKey & HmacKey
+IV   (16B/8B random, NOT secret) XOR P1  ---> [Cipher] ---> Different C1 even for identical headers
+```
+
 ---
 
 ## 8. Padding (PKCS7)
@@ -137,6 +279,28 @@ public string ComputeSha256(byte[] data)
     - ملف `16 bytes`: من مضاعفات 8 → نضيف بلوك كامل `8` بايت `08 08 08 08 08 08 08 08`. الناتج = `24 bytes`!
     - ملف `21 bytes`: `8 + 8 + 5`، ناقص `3` → نضيف `03 03 03`. الناتج = `24 bytes`.
 - **في الكود:** `[CODE]` + `[LIBRARY]` بنمرر `PaddingMode.PKCS7` لدوال `aes.EncryptCbc(data, iv, PaddingMode.PKCS7)` و `des.EncryptCbc(data, iv, PaddingMode.PKCS7)`؛ مكتبة .NET هي اللي بتضيف وتشيل الـ padding.
+
+#### رسم توضيحي: PKCS7 Padding (بما فيها حالة المضاعف الكامل!)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    S["[CODE] Input Length N, BlockSize B (16 AES / 8 DES)"] --> CALC["[THEORY] padLen = B - (N mod B)"]
+    CALC --> CASE1["[THEORY] Example N=5, B=16 -> padLen=11 -> append 11x 0x0B -> 16B"]
+    CALC --> CASE2["[THEORY] Example N=16, B=16 -> padLen=16 -> FULL EXTRA BLOCK 16x 0x10 -> 32B"]
+    CALC --> CASE3["[THEORY] Example N=21, B=16 -> padLen=11 -> append 11x 0x0B -> 32B"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    class S code;
+    class CALC,CASE1,CASE2,CASE3 theory;
+```
+
+```text
+PKCS7 Padding Rule: padLen = B - (N mod B)   [Always adds 1..B bytes!]
+  N=5  (AES B=16): [ 5 bytes data ][ 0B 0B 0B 0B 0B 0B 0B 0B 0B 0B 0B ] = 16B
+  N=16 (AES B=16): [      16 bytes data      ][ 10 10 ... 10 (16 bytes) ] = 32B (extra block!)
+  N=5  (DES B=8) : [ 5B data ][ 03 03 03 ]                               = 8B
+```
 
 ---
 
@@ -164,6 +328,42 @@ using (var aes = Aes.Create())
 - سطر 38: إنشاء كائن `Aes` داخل `using` لضمان تحرير الذاكرة (`IDisposable`).
 - سطر 40: إسناد مفتاح التشفير (`32 bytes`).
 - سطر 41: `[LIBRARY]` استدعاء `EncryptCbc` لتنفيذ CBC + PKCS7 داخل مكتبة .NET.
+
+#### رسم توضيحي: CBC Chaining (IV, XOR, Block Cipher, Next Block) vs ECB
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    subgraph CBC["[THEORY] CBC Mode (Used via .NET EncryptCbc)"]
+        IV["[LIBRARY] Random IV"] --> X1(("XOR"))
+        P1["[CODE] P1"] --> X1
+        X1 --> E1["[LIBRARY] E_K"] --> C1["C1"]
+        C1 --> X2(("XOR"))
+        P2["[CODE] P2"] --> X2
+        X2 --> E2["[LIBRARY] E_K"] --> C2["C2"]
+        C2 --> X3(("XOR"))
+        P3["[CODE] P3"] --> X3
+        X3 --> E3["[LIBRARY] E_K"] --> C3["C3"]
+    end
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class P1,P2,P3 code;
+    class X1,X2,X3,C1,C2,C3 theory;
+    class IV,E1,E2,E3 library;
+```
+
+```text
+ECB Mode (WEAK - patterns leak):
+  P1 ---> [E_K] ---> C1    (If P1 == P2, then C1 == C2!)
+  P2 ---> [E_K] ---> C2
+
+CBC Mode (SECURE - used in AesService & DesService):
+  P1 --\               P2 --\               P3 --\
+        (XOR) -> [E_K] -> C1-+-> (XOR) -> [E_K] -> C2-+-> (XOR) -> [E_K] -> C3
+  IV --/
+  Decrypt: P1 = D_K(C1) XOR IV,   P2 = D_K(C2) XOR C1,   P3 = D_K(C3) XOR C2
+```
 
 ---
 
@@ -195,6 +395,36 @@ return (encryptionKey, hmacKey);
 - سطر 30: أخذ آخر `32` بايت كمفتاح مستقل للـ HMAC.
 - سطر 32: إرجاع المفتاحين كـ Tuple. (ملاحظة: فصل المفتاحين مهم أمنياً عشان ما تستخدمش نفس المفتاح للتشفير والـ MAC!).
 
+#### رسم توضيحي: تقسيم خرج PBKDF2 (`KeyDerivationService.DeriveKeys`)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    IN["[CODE] password + salt (16B) + 100,000 iterations"] --> PBK["[LIBRARY] Rfc2898DeriveBytes.Pbkdf2 (SHA-256)"]
+    PBK -->|"AES: 64 bytes"| A1["[CODE] EncryptionKey: derived[0..32] (32B = 256-bit)"]
+    PBK -->|"AES: 64 bytes"| A2["[CODE] HmacKey: derived[32..64] (32B = 256-bit)"]
+    PBK -->|"DES: 40 bytes"| D1["[CODE] EncryptionKey: derived[0..8] (8B = 64->56-bit)"]
+    PBK -->|"DES: 40 bytes"| D2["[CODE] HmacKey: derived[8..40] (32B = 256-bit)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class IN,A1,A2,D1,D2 code;
+    class PBK library;
+```
+
+```text
+PBKDF2 Output Split (KeyDerivationService.DeriveKeys):
+  AES (64 bytes total = 32 + 32):
+  +--------------------------------------+--------------------------------------+
+  |  EncryptionKey: [0..31] (32 bytes)   |     HmacKey: [32..63] (32 bytes)     |
+  +--------------------------------------+--------------------------------------+
+
+  DES (40 bytes total = 8 + 32):
+  +------------+----------------------------------------------------------------+
+  | Enc [0..7] |               HmacKey: [8..39] (32 bytes)                      |
+  | (8 bytes)  |                                                                |
+  +------------+----------------------------------------------------------------+
+```
+
 ---
 
 ## 11. HMAC و Encrypt-then-MAC
@@ -208,6 +438,25 @@ return (encryptionKey, hmacKey);
   - دالة `HMACSHA256.HashData(hmacKey, body)` بتطلع دايماً `32 bytes` يتحطوا في الآخر (`bytes 49..80`).
 - **في الكود:** `[CODE]` في `AesService` (`backend/Services/AesService.cs`, lines 50 و 85) و `DesService` (`backend/Services/DesService.cs`, lines 51 و 86).
 
+#### رسم توضيحي: Encrypt-then-MAC (EtM)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    D["[CODE] Data"] --> ENC["[LIBRARY] EncryptCbc(EncryptionKey)"] --> BODY["[CODE] body = [Algo][Salt][IV][Ciphertext]"]
+    BODY --> MAC["[LIBRARY] HMACSHA256(HmacKey, body)"] --> OUT["[CODE] .enc = body + 32B HMAC"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class D,BODY,OUT code;
+    class ENC,MAC library;
+```
+
+```text
+Encrypt-then-MAC:
+  Encrypt: Data --[EncryptCbc]--> Ciphertext --> body=[Algo|Salt|IV|Ciphertext] --[HMACSHA256]--> body + HMAC
+  Decrypt: Verify HMAC FIRST (FixedTimeEquals) --(if OK)--> DecryptCbc  |  --(if FAIL)--> Reject (400)
+```
+
 ---
 
 ## 12. Constant-Time Comparison (المقارنة في زمن ثابت)
@@ -218,6 +467,25 @@ return (encryptionKey, hmacKey);
 - **في الكود:** `[CODE]` + `[LIBRARY]` في `AesService.Decrypt` (line 86) و `DesService.Decrypt` (line 87):
   `if (!CryptographicOperations.FixedTimeEquals(computedHmac, storedHmac))`
 
+#### رسم توضيحي: Timing Attack مقابل Constant-Time Comparison
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    N["[THEORY] Normal == / SequenceEqual"] --> N1["Stops at 1st mismatch -> Time leaks matching prefix bytes!"]
+    F["[LIBRARY] CryptographicOperations.FixedTimeEquals"] --> F1["XORs all 32 bytes & ORs differences -> Always same time!"]
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class N,N1 theory;
+    class F,F1 library;
+```
+
+```text
+Normal Compare (UNSAFE):    [AA BB CC] vs [00 BB CC] --> stops at index 0 (fast)
+                            [AA BB CC] vs [AA BB 00] --> stops at index 2 (slower -> leaks info!)
+FixedTimeEquals (SAFE):     XOR every byte i=0..31, accumulate diff |= a[i] ^ b[i] --> constant time!
+```
+
 ---
 
 ## 13. Brute Force Attack (هجوم القوة الغاشمة)
@@ -227,6 +495,16 @@ return (encryptionKey, hmacKey);
   - مفتاح DES الفعلي `56 bits` → $2^{56} \approx 7.2 \times 10^{16}$ احتمال (ممكن يتكسر بأجهزة متخصصة في ساعات أو أيام!).
   - مفتاح AES `256 bits` → $2^{256} \approx 1.15 \times 10^{77}$ احتمال (مستحيل بأي حاسوب تقليدي على وجه الأرض!).
 - **في الكود:** `[CODE]` في `BenchmarkService.Compare` (`backend/Services/BenchmarkService.cs`, lines 24-25) بنعرض `KeySizeBits`: `256` لـ AES و `56` لـ DES، وفي `CompareTab.jsx` (line 159) بنظهر للمستخدم رسالة: `"DES has only 56 effective key bits, so AES is preferred."`
+
+#### رسم توضيحي: حجم فضاء المفاتيح (Keyspace Comparison)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```text
+Keyspace (Exponential Growth - each +1 bit doubles guesses!):
+  DES  (56-bit effective) : 2^56  ~= 7.2 x 10^16   [Broken in hours with custom ASICs]
+  AES-128 (128-bit)       : 2^128 ~= 3.4 x 10^38   [Secure]
+  AES-256 (256-bit, ours) : 2^256 ~= 1.15 x 10^77  [> age of universe even at 10^18 keys/sec]
+```
 
 ---
 

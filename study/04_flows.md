@@ -15,9 +15,33 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET System.Security.Cryptography`
+
+---
+
 ## 1. هيكل الملف المشفر بايت بايت (Encrypted File Layout)
 
 `[CODE]` من `AesService.cs` (lines 44-56) و `DesService.cs` (lines 45-57):
+
+#### رسم توضيحي (Mermaid): شريط بايتات الملف المشفر (AES vs DES)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    subgraph AES_ENC[".enc File — AES-256 (Min 81 bytes)"]
+        A1["[CODE] Algo ID: 0x01 (1B)"] --- A2["[LIBRARY] Random Salt (16B)"] --- A3["[LIBRARY] Random IV (16B)"] --- A4["[LIBRARY] Ciphertext (N*16B, PKCS7)"] --- A5["[LIBRARY] HMAC-SHA256 (32B)"]
+    end
+    subgraph DES_ENC[".enc File — DES (Min 65 bytes)"]
+        D1["[CODE] Algo ID: 0x02 (1B)"] --- D2["[LIBRARY] Random Salt (16B)"] --- D3["[LIBRARY] Random IV (8B)"] --- D4["[LIBRARY] Ciphertext (N*8B, PKCS7)"] --- D5["[LIBRARY] HMAC-SHA256 (32B)"]
+    end
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class A1,D1 code;
+    class A2,A3,A4,A5,D2,D3,D4,D5 library;
+```
+
+#### النسخة النصية (ASCII):
 
 ```text
 +---------------+----------------+----------------------+------------------------+----------------------+
@@ -59,6 +83,29 @@ Buffer.BlockCopy(hmac, 0, result, body.Length, hmac.Length);
 
 ## 2. مسار التشفير (Encrypt Flow)
 
+### Mermaid Flowchart (بالألوان)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    U["[CODE] React EncryptTab"] -->|"FormData(file, pw, algo)"| C["[CODE] CryptoController.Encrypt (<=50MB)"]
+    C --> R["[CODE] CryptoServiceResolver.GetService"]
+    R --> S1["[LIBRARY] Salt 16B + PBKDF2(100k)"]
+    S1 --> S2["[LIBRARY] Random IV + EncryptCbc(PKCS7)"]
+    S2 --> S3["[CODE] body = [Algo][Salt][IV][Cipher]"]
+    S3 --> S4["[LIBRARY] HMACSHA256(hmacKey, body)"]
+    S4 --> OUT["[CODE] 200 OK -> file.enc"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class U,C,R,S3,OUT code;
+    class S1,S2,S4 library;
+```
+
+```text
+[React EncryptTab] --(FormData)--> [CryptoController] --> [Resolver] --> [AesService / DesService]
+  --> RNG Salt(16B) --> PBKDF2(100k) --> RNG IV --> EncryptCbc(PKCS7) --> body --> HMACSHA256 --> 200 OK (.enc)
+```
+
 ### Mermaid Sequence Diagram
 ```mermaid
 sequenceDiagram
@@ -99,23 +146,41 @@ sequenceDiagram
 ## 3. مسار فك التشفير (Decrypt Flow + كل الفحوصات بالترتيب)
 
 ### Mermaid Flowchart (بكل الفحوصات والأخطاء)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
 ```mermaid
 flowchart TD
-    A["POST /api/crypto/decrypt"] --> B{"ValidateFileAndPassword OK?"}
-    B -- "No (empty file / >50MB / blank password)" --> E1["400 Bad Request (ProblemDetails)"]
-    B -- Yes --> C{"Resolver: encryptedData.Length > 0 & byte[0] in {1,2}?"}
-    C -- No --> E2["CorruptedFileException -> 422 Unprocessable Entity"]
-    C -- Yes --> D{"Service.Decrypt: Length >= minLength (81 AES / 65 DES)?"}
-    D -- No --> E3["CorruptedFileException -> 422 Unprocessable Entity"]
-    D -- Yes --> F{"byte[0] == Service.Algorithm?"}
-    F -- No --> E4["CorruptedFileException -> 422 Unprocessable Entity"]
-    F -- Yes --> G["Split salt, iv, ciphertext, storedHmac & DeriveKeys(password, salt)"]
-    G --> H["Compute HMACSHA256(hmacKey, body)"]
-    H --> I{"FixedTimeEquals(computedHmac, storedHmac)?"}
-    I -- No --> E5["WrongPasswordException -> 400 Bad Request"]
-    I -- Yes --> J["Aes/DES.DecryptCbc(ciphertext, iv, PKCS7)"]
-    J -- "CryptographicException" --> E6["CorruptedFileException -> 422 Unprocessable Entity"]
-    J -- Success --> K["200 OK (decrypted bytes)"]
+    A["[CODE] POST /api/crypto/decrypt"] --> B{"[CODE] ValidateFileAndPassword OK?"}
+    B -- "No (empty / >50MB / blank pw)" --> E1["[CODE] 400 Bad Request (ProblemDetails)"]
+    B -- Yes --> C{"[CODE] Resolver: Length > 0 & byte[0] in {1,2}?"}
+    C -- No --> E2["[CODE] CorruptedFileException -> 422"]
+    C -- Yes --> D{"[CODE] Service: Length >= minLength (81 AES / 65 DES)?"}
+    D -- No --> E3["[CODE] CorruptedFileException -> 422"]
+    D -- Yes --> F{"[CODE] byte[0] == Service.Algorithm?"}
+    F -- No --> E4["[CODE] CorruptedFileException -> 422"]
+    F -- Yes --> G["[LIBRARY] Split header & DeriveKeys(pw, salt, 100k)"]
+    G --> H["[LIBRARY] HMACSHA256.HashData(hmacKey, body)"]
+    H --> I{"[LIBRARY] FixedTimeEquals(computed, stored)?"}
+    I -- No --> E5["[CODE] WrongPasswordException -> 400"]
+    I -- Yes --> J["[LIBRARY] Aes/DES.DecryptCbc(ciphertext, iv, PKCS7)"]
+    J -- "CryptographicException" --> E6["[CODE] CorruptedFileException -> 422"]
+    J -- Success --> K["[CODE] 200 OK (decrypted file)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class A,B,E1,C,E2,D,E3,F,E4,E5,E6,K code;
+    class G,H,I,J library;
+```
+
+#### النسخة النصية (ASCII — ترتيب الفحوصات في Decrypt):
+```text
+POST /api/crypto/decrypt
+  |--[1] ValidateFileAndPassword (empty, >50MB, blank pw) ---FAIL---> 400 Bad Request
+  |--[2] Resolver: Length == 0 or byte[0] not in {1,2} ------FAIL---> 422 CorruptedFileException
+  |--[3] Service: Length < 81 (AES) or < 65 (DES) -----------FAIL---> 422 CorruptedFileException
+  |--[4] Service: byte[0] != Service.Algorithm --------------FAIL---> 422 CorruptedFileException
+  |--[5] PBKDF2(pw, salt) + HMACSHA256 + FixedTimeEquals ----FAIL---> 400 WrongPasswordException
+  |--[6] DecryptCbc(ciphertext, iv, PKCS7) ------------------FAIL---> 422 CorruptedFileException
+  '--[7] OK ------------------------------------------------PASS---> 200 OK (decrypted bytes)
 ```
 
 ### جدول الفحوصات بالترتيب الصارم في الكود
@@ -149,6 +214,33 @@ flowchart TD
 3. **Non-Encrypted File (ملف عادي زي `.txt` أو `.png`):**
    - `[CODE]` غالباً أول بايت فيه مش `1` ولا `2` (مثلاً نص `'h'` = `0x68`، أو PNG = `0x89`) → خطوة `3` في `CryptoServiceResolver` بترفضه فوراً بـ `CorruptedFileException("Unknown encryption algorithm in file header.")` ← **HTTP 422**.
    - حالة استثنائية: لو ملف عشوائي بالصدفة أول بايت فيه `0x01` أو `0x02`: لو قصير ← خطوة `4` (**422**)، ولو طويل ← خطوة `6` HMAC هيفشل (**400**).
+
+#### رسم توضيحي: شجرة قرار الـ HMAC (ليه الباسورد الغلط والملف المتعدل يبانوا زي بعض؟)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    START["[CODE] File reaches Step 6 (HMAC Check)"] --> C1["[THEORY] Case A: Wrong Password + Valid File"]
+    START --> C2["[THEORY] Case B: Correct Password + Tampered body/HMAC"]
+    C1 --> R1["[LIBRARY] PBKDF2 derives DIFFERENT hmacKey -> computedHmac != storedHmac"]
+    C2 --> R2["[LIBRARY] Same hmacKey, DIFFERENT body or storedHmac -> computedHmac != storedHmac"]
+    R1 --> FAIL["[CODE] FixedTimeEquals == false -> WrongPasswordException -> HTTP 400"]
+    R2 --> FAIL
+    FAIL --> MSG["[CODE] 'Wrong password or the file was modified' (DecryptCbc NOT called!)"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class START,FAIL,MSG code;
+    class C1,C2 theory;
+    class R1,R2 library;
+```
+
+```text
+Why Wrong Password and Tampered File look identical at HMAC check:
+  Wrong Password ---> wrong hmacKey ---> computedHmac != storedHmac --\
+                                                                       +--> FixedTimeEquals=false --> 400
+  Tampered File  ---> changed data  ---> computedHmac != storedHmac --/    ("Wrong password or the file was modified")
+```
 
 ---
 
@@ -187,20 +279,53 @@ sequenceDiagram
    `RandomNumberGenerator` + **`PBKDF2 (100,000 iterations)`** + `AES/DES CBC` + `HMACSHA256`.
    عشان كده في الملفات الصغيرة (مثلاً 5 bytes)، `AES` و `DES` بيطلعوا حوالي `~100 ms` قريبين جداً لأن `PBKDF2` لوحده بياخد ~100 ms!
 
+#### رسم توضيحي: إيه اللي بيتقاس جوه وقت الـ Compare (مكان PBKDF2 في الزمن المقاس)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    W["[CODE] Warm-up: Encrypt+Decrypt [1,2,3,4] (NOT timed)"] --> T1["[CODE] Stopwatch Start (EncryptTimeMs)"]
+    T1 --> S1["[LIBRARY] RNG Salt + IV"] --> S2["[LIBRARY] PBKDF2 100k (~100 ms - dominates small files!)"] --> S3["[LIBRARY] EncryptCbc (~4ms AES / ~21ms DES on 1MB)"] --> S4["[LIBRARY] HMACSHA256"] --> T2["[CODE] Stopwatch Stop"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class W,T1,T2 code;
+    class S1,S2,S3,S4 library;
+```
+
+```text
+BenchmarkAlgorithm(service, data, password, originalHash):
+  [Warm-up: Encrypt([1,2,3,4]) + Decrypt(...) -> NOT measured]
+  |<----------------------- Timed EncryptTimeMs (Stopwatch) ----------------------->|
+  | RNG Salt | PBKDF2 100,000 iter (~100 ms!) | RNG IV | EncryptCbc | HMACSHA256    |
+  |<----------------------- Timed DecryptTimeMs (Stopwatch) ----------------------->|
+  | Header   | PBKDF2 100,000 iter (~100 ms!) | HMAC + FixedTimeEquals | DecryptCbc |
+  [Verify: SHA256(decrypted) == originalHash -> IntegrityOk]
+```
+
 ---
 
 ## 6. مسار التحقق (Verify Flow)
 
 ### Mermaid Flowchart
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
 ```mermaid
 flowchart LR
-    A["POST /api/crypto/verify (OriginalFile, DecryptedFile)"] --> B["Validate OriginalFile & DecryptedFile (400 if empty/missing/>50MB)"]
-    B --> C["Read bytes of both files"]
-    C --> D["HashService.ComputeSha256(originalData)"]
-    C --> E["HashService.ComputeSha256(decryptedData)"]
-    D --> F["string.Equals(originalSha256, decryptedSha256, Ordinal)"]
+    A["[CODE] POST /api/crypto/verify (OriginalFile, DecryptedFile)"] --> B["[CODE] Validate OriginalFile & DecryptedFile (400 if empty/missing/>50MB)"]
+    B --> C["[CODE] Read bytes of both files"]
+    C --> D["[LIBRARY] HashService -> SHA256.HashData(originalData)"]
+    C --> E["[LIBRARY] HashService -> SHA256.HashData(decryptedData)"]
+    D --> F["[CODE] string.Equals(originalSha256, decryptedSha256, Ordinal)"]
     E --> F
-    F --> G["200 OK VerifyResult { OriginalSha256, DecryptedSha256, IsIdentical }"]
+    F --> G["[CODE] 200 OK VerifyResult { OriginalSha256, DecryptedSha256, IsIdentical }"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class A,B,C,F,G code;
+    class D,E library;
+```
+
+```text
+OriginalFile + DecryptedFile --> [Validate <=50MB] --> [SHA256.HashData x2] --> [Ordinal Compare] --> VerifyResult JSON
 ```
 
 ### Plain-Text Step-by-Step

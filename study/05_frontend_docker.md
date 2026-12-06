@@ -15,6 +15,11 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET` / المتصفح / Docker runtime
+
+---
+
 ## 1. هيكل الـ Frontend وكيف يشتغل React Flow
 
 ```text
@@ -85,6 +90,34 @@ async function postForm(path, formData) {
 - **ليه مش بناخد الاسم من الـ Backend؟** `[CODE]` في تعليق `cryptoApi.js` سطر 61: لأن المتصفح شغال على Origin (مثلاً `localhost:3000` أو `localhost:5173`) والـ API على Origin تاني (`localhost:8080` أو `localhost:5168`). سياسة **CORS** بتمنع JavaScript من قراءة header الـ `Content-Disposition` إلا لو السيرفر ضاف `WithExposedHeaders("Content-Disposition")`، فابسط وأضمن حل كان بناء الاسم في الـ Frontend (متطابق مع منطق `CryptoController`).
 - في `downloadBlob`: بيعمل `URL.createObjectURL(blob)`، يركب `<a href={url} download={fileName}>`، يدوس عليه برمجياً، يمسحه، وينادي `URL.revokeObjectURL(url)` لتحرير الذاكرة.
 
+#### رسم توضيحي: مسار الطلب في الـ Frontend (Form -> FormData -> fetch -> Response -> Blob -> Download)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    F["[CODE] React Tab Form (File + Password + Algo)"] --> V["[CODE] validateFile (not empty, <= 50MB)"]
+    V --> FD["[CODE] Build FormData (no manual Content-Type)"]
+    FD --> FE["[CODE] fetch POST VITE_API_URL/api/crypto/..."]
+    FE --> RES{"response.ok?"}
+    RES -- No --> ERR["[CODE] extractErrorMessage (detail -> errors -> title) -> Red Alert"]
+    RES -- Yes (file) --> BLOB["[LIBRARY] await response.blob()"]
+    BLOB --> NAME["[CODE] Build filename client-side (.enc or strip .enc)"]
+    NAME --> DL["[CODE] downloadBlob: createObjectURL -> &lt;a&gt;.click() -> revokeObjectURL"]
+    RES -- Yes (JSON) --> UI["[CODE] Render Compare / Verify result"]
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class F,V,FD,FE,RES,ERR,NAME,DL,UI code;
+    class BLOB library;
+```
+
+```text
+Frontend Call Path:
+  [React Tab Form] -> [validateFile <=50MB] -> [new FormData()] -> [fetch POST]
+     |-- !response.ok --> parse ProblemDetails (detail/errors/title) -> Red <Alert />
+     |-- response.ok (file) --> response.blob() -> client filename -> createObjectURL -> <a download>.click() -> revokeObjectURL
+     '-- response.ok (JSON) --> CompareTab table / VerifyTab SHA-256 banner
+```
+
 ---
 
 ## 3. الـ CORS في الـ Backend
@@ -135,6 +168,44 @@ builder.Services.AddCors(options =>
 - سطر 15-16: **ليه `VITE_API_URL` موجودة تحت `args:` مش `environment:`؟** لأن React بعد الـ build بيتحول لملفات static بيشغلها المتصفح، والـ Nginx مش بيشغل Node! `import.meta.env.VITE_API_URL` بتتبدل بقيمتها الحرفية **وقت الـ Build** جوه ملفات الـ JS. ولو غيرت `BACKEND_PORT` لازم تعيد الـ build (`./run.sh start` بيعمل `docker compose up -d --build`).
 - كمان لاحظ: `VITE_API_URL` قيمتها `http://localhost:8080` مش `http://backend:8080`! **ليه؟** لأن كود React بيتنفذ جوه **متصفح المستخدم على الجهاز المضيف (Host)** مش جوه حاوية Nginx، والمتصفح ما يعرفش اسم `backend` بتاع شبكة Docker الداخلية، لكنه يعرف `localhost:8080`.
 - **`run.sh`**: سكربت bash بيتأكد إن Docker شغال، يشغل `docker compose up -d --build`، ويلف في loop (حد أقصى 60 ثانية) يفحص بـ `curl` إن `/swagger/index.html` على `BACKEND_PORT` (افتراضياً `8080`) والـ Frontend على `FRONTEND_PORT` (افتراضياً `3000`) الاتنين رجعوا HTTP `200`.
+
+#### رسم توضيحي: بناء وتشغيل Docker (Multi-stage Build + Runtime Containers & Ports)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    subgraph BUILD["Docker Multi-Stage Builds (docker compose up --build)"]
+        F1["[CODE] frontend/Dockerfile Stage 1: node:26-alpine + ARG VITE_API_URL=http://localhost:8080 -> npm run build"] --> F2["[CODE] Stage 2: nginx:1-alpine (/usr/share/nginx/html, Port 80)"]
+        B1["[CODE] backend/Dockerfile Stage 1: dotnet/sdk:10.0 -> dotnet publish"] --> B2["[CODE] Stage 2: dotnet/aspnet:10.0 (ASPNETCORE_URLS=http://+:8080)"]
+    end
+    subgraph RUN["Host & Running Containers (started by run.sh)"]
+        BR["[THEORY] User Browser (on Host)"] -->|"GET http://localhost:3000"| FC["[CODE] Container: frontend (3000:80)"]
+        BR -->|"POST http://localhost:8080/api/crypto/*"| BC["[CODE] Container: backend (8080:8080, Env=Development)"]
+        FC -.->|"serves static JS bundle to"| BR
+        BC -->|"calls"| NET["[LIBRARY] .NET System.Security.Cryptography"]
+    end
+    F2 --> FC
+    B2 --> BC
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class F1,F2,B1,B2,FC,BC code;
+    class BR theory;
+    class NET library;
+```
+
+```text
+Docker Build & Run Picture:
+  [Build Time]
+    frontend/Dockerfile: node:26-alpine (ARG VITE_API_URL=http://localhost:8080) -> dist/ -> nginx:1-alpine
+    backend/Dockerfile : dotnet/sdk:10.0 -> Release publish -> dotnet/aspnet:10.0 (http://+:8080)
+
+  [Run Time via docker-compose.yml & ./run.sh]
+    User Browser (Host)
+       |-- http://localhost:3000 ---> [frontend container :80 (nginx static React JS)]
+       '-- http://localhost:8080 ---> [backend container :8080 (ASP.NET Core + Swagger + DevCors)]
+                                          '--> [.NET System.Security.Cryptography]
+```
 
 ---
 

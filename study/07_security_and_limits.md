@@ -15,6 +15,11 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET System.Security.Cryptography`
+
+---
+
 ## 1. نقط القوة الحقيقية في تصميمنا (Strengths)
 
 | الميزة | مكانها في الكود | الفائدة الأمنية |
@@ -62,6 +67,38 @@
 ---
 
 ## 3. إيه اللي هحسّنه لو طوّرنا المشروع للـ Production؟ (What I Would Improve)
+
+#### رسم توضيحي: خريطة الحماية الحالية مقابل المخاطر والحلول الإنتاجية
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    subgraph DEF["Current Defenses"]
+        D1["[CODE]+[LIBRARY] Encrypt-then-MAC + FixedTimeEquals"] --> B1["[THEORY] Blocks Padding Oracle & Timing Attack"]
+        D2["[CODE]+[LIBRARY] PBKDF2 + 16B Salt + Random IV"] --> B2["[THEORY] Blocks Rainbow Tables & Pattern Leak"]
+    end
+    subgraph GAP["Current Gaps -> Production Fixes"]
+        G1["[CODE] byte[] 50MB in RAM"] --> F1["[THEORY] CryptoStream (constant RAM)"]
+        G2["[CODE] DES 56-bit & CBC"] --> F2["[THEORY] AES-GCM (AEAD) only"]
+        G3["[CODE] 100k PBKDF2 (not in header)"] --> F3["[THEORY] Argon2id / 600k + header version"]
+        G4["[CODE] HTTP + DevCors + No RateLimit (8x PBKDF2)"] --> F4["[THEORY] HTTPS + Strict CORS + AddRateLimiter"]
+    end
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    class D1,D2,G1,G2,G3,G4 code;
+    class B1,B2,F1,F2,F3,F4 theory;
+```
+
+```text
+Security Posture Summary:
+  [STRONG] EtM + FixedTimeEquals  ---> Stops Padding Oracle & Timing Attacks
+  [STRONG] PBKDF2 + Salt + IV     ---> Stops Rainbow Tables & Identical-File Patterns
+  [GAP -> FIX]
+    50MB byte[] in RAM   ---> CryptoStream (streaming, GB-ready)
+    DES 56-bit + CBC     ---> Remove DES, upgrade to AES-GCM (AEAD)
+    100k PBKDF2 no-hdr   ---> 600k / Argon2id + store params in header
+    HTTP + DevCors + DoS ---> HTTPS/TLS + specific Origins + RateLimiter + ZeroMemory
+```
 
 1. **Streaming بدل `byte[]` الكامل:** استخدام `CryptoStream` مع `FileStream` / Pipe عشان نشفر ملفات جيجابايت بـ RAM ثابتة (مثلاً 64 KB buffer).
 2. **التحويل إلى AES-GCM (أو ChaCha20-Poly1305) وإلغاء DES:** تشفير ومصادقة مدمجة (AEAD) بدون حاجة لـ padding أو دالة HMAC منفصلة، ومنع DES في الإنتاج.

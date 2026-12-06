@@ -15,6 +15,11 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET System.Security.Cryptography`
+
+---
+
 ## 1. DES على الورق (Data Encryption Standard)
 
 ### المواصفات الأساسية
@@ -45,6 +50,38 @@
 - يتقسم نصين: $C_0$ (`28 bits`) و $D_0$ (`28 bits`).
 - في كل جولة $i$، يتعمل **Left Circular Shift** لـ $C$ و $D$ بمقدار `1 bit` (في الجولات 1، 2، 9، 16) أو `2 bits` (في باقي الجولات).
 - بعدين يدخلوا جدول **PC-2** اللي يختار `48 bits` يبقوا هما $K_i$.
+
+#### رسم توضيحي: هيكل Feistel ودالة F وجدولة المفتاح في DES
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    P["[THEORY] 64-bit Plaintext"] --> IP["[THEORY] Initial Permutation (IP)"]
+    IP --> SPLIT["L0 (32 bits) | R0 (32 bits)"]
+    SPLIT --> RND["[THEORY] 16 Feistel Rounds (i = 1..16): Li = R(i-1), Ri = L(i-1) XOR F(R(i-1), Ki)"]
+    RND --> FEXP["F: Expansion E (32->48b)"] --> FXOR["XOR with Ki (48b)"] --> FSBOX["8 S-boxes (48->32b, Confusion)"] --> FPBOX["P-box (32b, Diffusion)"]
+    RND --> SWAP["Swap (R16 | L16)"] --> IPINV["[THEORY] Final Permutation (IP^-1) -> 64-bit Ciphertext"]
+    K64["[CODE] 8-byte Key (64b)"] --> PC1["[LIBRARY] PC-1: drop 8 parity bits -> 56b (C0|D0)"]
+    PC1 --> SH["Left Shifts (1 or 2 bits) -> PC-2 -> Ki (48b)"] -.-> FXOR
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class K64 code;
+    class P,IP,SPLIT,RND,FEXP,FXOR,FSBOX,FPBOX,SWAP,IPINV,SH theory;
+    class PC1 library;
+```
+
+```text
+DES Block (64 bits) & Key (64b nominal -> 56b effective):
+  Plaintext (64b) -> [IP] -> L0 (32b), R0 (32b)          Key (64b) -> [PC-1 (drops 8 parity)] -> C0, D0 (28b+28b)
+     |                                                      |
+     v  Round i = 1..16:                                    v  Left Shift (1 or 2) -> [PC-2] -> Ki (48b)
+     L_i = R_{i-1}                                          |
+     R_i = L_{i-1} XOR F(R_{i-1}, K_i) <--------------------+
+         where F(R, K_i): R(32b)->[E-box 48b]->(XOR K_i)->[8 S-boxes 48->32b]->[P-box 32b]
+     |
+     v  After Round 16: Swap (R16, L16) -> [IP^-1] -> Ciphertext (64b)
+```
 
 ### نقط ضعف DES و 3DES
 - `[THEORY]` **نقط ضعف DES:**
@@ -83,6 +120,38 @@
 
 ### الـ Key Expansion في AES
 - `[THEORY]` بياخد المفتاح الأساسي (مثلاً `32 bytes` في AES-256) ويوسعه إلى `15` مفتاح جولة كل واحد `16 bytes` (`15 × 16 = 240 bytes` لـ 14 جولة + الجولة المبدئية) باستخدام دوال: `RotWord` (تدوير 4 بايت)، `SubWord` (استخدام نفس الـ S-box)، و `XOR` مع ثابت الجولة `Rcon`.
+
+#### رسم توضيحي: مصفوفة State والجولات الـ 14 في AES-256
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart TD
+    IN["[THEORY] 16-byte Block -> 4x4 State Matrix (column-major)"] --> INIT["[THEORY] Initial: AddRoundKey (State XOR K0)"]
+    INIT --> LOOP["[THEORY] Rounds 1..13 (AES-256) / 1..9 (AES-128)"]
+    LOOP --> SB["1. SubBytes (16x16 S-box, Confusion)"]
+    SB --> SR["2. ShiftRows (row 0,1,2,3 left shift, Diffusion)"]
+    SR --> MC["3. MixColumns (GF(2^8) column multiply, Diffusion)"]
+    MC --> ARK["4. AddRoundKey (XOR RoundKey Ki)"]
+    ARK -->|"Next round"| LOOP
+    ARK -->|"Last round (14 in AES-256)"| FIN["[THEORY] Final Round: SubBytes -> ShiftRows -> AddRoundKey (NO MixColumns!)"]
+    FIN --> OUT["[LIBRARY] 16-byte Ciphertext Block"]
+    KEY["[CODE] 32B Key (AES-256)"] --> EXP["[LIBRARY] Key Expansion (RotWord, SubWord, Rcon) -> 15x16B keys"] -.-> ARK
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef theory fill:#dcfce7,stroke:#15803d,color:#14532d,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class KEY code;
+    class IN,INIT,LOOP,SB,SR,MC,ARK,FIN theory;
+    class OUT,EXP library;
+```
+
+```text
+4x4 AES State (filled column by column):        AES-256 Flow (14 rounds):
+  [ b0   b4   b8  b12 ]                            Plaintext (16B)
+  [ b1   b5   b9  b13 ]                              -> AddRoundKey (K0)
+  [ b2   b6  b10  b14 ]                              -> Rounds 1..13: SubBytes -> ShiftRows -> MixColumns -> AddRoundKey(Ki)
+  [ b3   b7  b11  b15 ]                              -> Round 14:     SubBytes -> ShiftRows -> [NO MixColumns] -> AddRoundKey(K14)
+                                                     -> Ciphertext (16B)
+```
 
 ---
 
@@ -138,6 +207,37 @@ using (var des = DES.Create())
 - سطر 39: `[LIBRARY]` استدعاء `DES.Create()` من `.NET` داخل `using`.
 - سطر 41: إعطاء المفتاح ذو الـ 8 بايت (الـ `.NET` بيستخدم 56 بت الفعليين).
 - سطر 42: `[LIBRARY]` تنفيذ الـ 16 جولة + CBC + PKCS7 جوه المكتبة وإرجاع الـ ciphertext.
+
+#### رسم توضيحي: حدود المسؤولية (Paper <-> Our Code <-> .NET Library)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    subgraph OUR["[CODE] Our C# Services (AesService / DesService)"]
+        A1["Choose KeySize (32B / 8B) & IvSize (16B / 8B)"]
+        A2["Random Salt + PBKDF2 + Random IV"]
+        A3["Build [Algo][Salt][IV][Ciphertext][HMAC]"]
+    end
+    subgraph LIB["[LIBRARY] .NET System.Security.Cryptography"]
+        B1["PKCS7 Padding + CBC XOR Chaining"]
+        B2["AES 14 rounds (S-box, ShiftRows, MixColumns) / DES 16 Feistel rounds"]
+        B3["Hardware AES-NI / OS OpenSSL or CNG"]
+    end
+    A2 --> B1
+    B1 --> B2 --> B3
+    B3 --> A3
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class A1,A2,A3 code;
+    class B1,B2,B3 library;
+```
+
+```text
+[CODE: AesService / DesService]          [.NET LIBRARY: System.Security.Cryptography]
+  - Random Salt & IV (CSPRNG)              - PKCS7 Padding + CBC XOR Chaining
+  - PBKDF2 call -> EncryptionKey/HmacKey   - Key Expansion / DES Parity drop & PC-1/PC-2
+  - File framing + HMAC-SHA256             - All 14 AES rounds / 16 DES Feistel rounds (AES-NI/OpenSSL)
+```
 
 ---
 

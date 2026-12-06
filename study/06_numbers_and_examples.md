@@ -17,6 +17,11 @@
 
 ---
 
+> **دليل ألوان الرسومات (Colour Legend):**
+> 🟦 **أزرق (`[CODE]`)** = كود مشروعنا | 🟩 **أخضر (`[THEORY]`)** = مفهوم نظري | 🟧 **برتقالي (`[LIBRARY]`)** = مكتبة `.NET System.Security.Cryptography`
+
+---
+
 ## 1. جدول حساب الأحجام (مُتحقَّق منه بالتشغيل الفعلي)
 
 | حجم الإدخال $N$ | الخوارزمية | Block | Padding المضاف | حجم Ciphertext | الهيدر + HMAC (`1+16+IV+32`) | **الإجمالي (حساب + تشغيل فعلي)** |
@@ -29,6 +34,33 @@
 | **21 bytes** | **DES** | 8 | `3` بايت (`0x03`) | `24` | `57` | **81 bytes** |
 | **1,048,576 bytes (1 MB)** | **AES** | 16 | `16` بايت (`0x10`) | `1,048,592` | `65` | **1,048,657 bytes** |
 | **1,048,576 bytes (1 MB)** | **DES** | 8 | `8` بايت (`0x08`) | `1,048,584` | `57` | **1,048,641 bytes** |
+
+#### رسم توضيحي: مقارنة شريط الأحجام (5B vs 16B vs 1MB)
+*Legend: 🟦 Blue = `[CODE]` | 🟩 Green = `[THEORY]` | 🟧 Orange = `[LIBRARY]`*
+
+```mermaid
+flowchart LR
+    subgraph S5A["5B -> AES (81B total)"]
+        A1["[CODE] 0x01 (1B)"] --- A2["[LIBRARY] Salt (16B)"] --- A3["[LIBRARY] IV (16B)"] --- A4["[LIBRARY] 5B+11B pad (16B)"] --- A5["[LIBRARY] HMAC (32B)"]
+    end
+    subgraph S5D["5B -> DES (65B total)"]
+        D1["[CODE] 0x02 (1B)"] --- D2["[LIBRARY] Salt (16B)"] --- D3["[LIBRARY] IV (8B)"] --- D4["[LIBRARY] 5B+3B pad (8B)"] --- D5["[LIBRARY] HMAC (32B)"]
+    end
+    classDef code fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a,stroke-width:2px;
+    classDef library fill:#ffedd5,stroke:#c2410c,color:#7c2d12,stroke-width:2px;
+    class A1,D1 code;
+    class A2,A3,A4,A5,D2,D3,D4,D5 library;
+```
+
+```text
+Byte-by-Byte Size Bars (Real Runs):
+  5B  -> AES (81B) : [1B: 0x01][16B Salt][16B IV][5B data + 11B 0x0B = 16B][32B HMAC]
+  5B  -> DES (65B) : [1B: 0x02][16B Salt][ 8B IV][5B data +  3B 0x03 =  8B][32B HMAC]
+  16B -> AES (97B) : [1B: 0x01][16B Salt][16B IV][16B data + 16B 0x10 = 32B][32B HMAC]
+  16B -> DES (81B) : [1B: 0x02][16B Salt][ 8B IV][16B data +  8B 0x08 = 24B][32B HMAC]
+  1MB -> AES (1,048,657B): [1B][16B][16B][1,048,576B + 16B 0x10][32B]
+  1MB -> DES (1,048,641B): [1B][16B][ 8B][1,048,576B +  8B 0x08][32B]
+```
 
 ---
 
@@ -140,6 +172,15 @@
 **لاحظ الرقمين:**
 - الـ 5 بايت أخدت ~100 ms، والـ 1 MB في AES أخدت `105.97 ms` — يعني تشفير ميجابايت كاملة بـ AES-NI ما زادش غير ~4 ms فوق زمن PBKDF2!
 - بينما في DES الـ 1 MB زادت لـ `121.40 ms` (زمن التشفير الصافي لـ DES حوالي `~21 ms` مقابل `~4-5 ms` لـ AES، يعني AES هنا أسرع حوالي 4 أضعاف في التشفير الصافي!).
+
+#### رسم توضيحي: أين يذهب الوقت في Compare (5B vs 1MB)
+```text
+Compare EncryptTimeMs Breakdown (from real run):
+  5B  AES (101.76 ms): [================ PBKDF2 (~100 ms) ================][~0ms cipher]
+  5B  DES (100.37 ms): [================ PBKDF2 (~100 ms) ================][~0ms cipher]
+  1MB AES (105.97 ms): [================ PBKDF2 (~100 ms) ================][~5ms AES-NI]
+  1MB DES (121.40 ms): [================ PBKDF2 (~100 ms) ================][==== ~21ms DES ====]
+```
 
 ---
 
