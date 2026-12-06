@@ -34,26 +34,15 @@ public abstract class SymmetricCryptoService : ICryptoService
 
         byte[] iv = RandomNumberGenerator.GetBytes(IvSize);
 
-        byte[] ciphertext;
-        using (var algorithm = CreateAlgorithm())
-        {
-            algorithm.Key = encryptionKey;
-            ciphertext = algorithm.EncryptCbc(data, iv, PaddingMode.PKCS7);
-        }
+        using var algorithm = CreateAlgorithm();
+        algorithm.Key = encryptionKey;
+        byte[] ciphertext = algorithm.EncryptCbc(data, iv, PaddingMode.PKCS7);
 
-        byte[] body = new byte[1 + salt.Length + iv.Length + ciphertext.Length];
-        body[0] = (byte)Algorithm;
-        Buffer.BlockCopy(salt, 0, body, 1, salt.Length);
-        Buffer.BlockCopy(iv, 0, body, 1 + salt.Length, iv.Length);
-        Buffer.BlockCopy(ciphertext, 0, body, 1 + salt.Length + iv.Length, ciphertext.Length);
+        byte[] body = [(byte)Algorithm, .. salt, .. iv, .. ciphertext];
 
         byte[] hmac = HMACSHA256.HashData(hmacKey, body);
 
-        byte[] result = new byte[body.Length + hmac.Length];
-        Buffer.BlockCopy(body, 0, result, 0, body.Length);
-        Buffer.BlockCopy(hmac, 0, result, body.Length, hmac.Length);
-
-        return result;
+        return [.. body, .. hmac];
     }
 
     public byte[] Decrypt(byte[] encryptedData, string password)
@@ -69,19 +58,18 @@ public abstract class SymmetricCryptoService : ICryptoService
             throw new CorruptedFileException($"File algorithm header does not match {Algorithm}.");
         }
 
-        int saltOffset = 1;
-        int ivOffset = saltOffset + _options.SaltSize;
-        int ciphertextOffset = ivOffset + IvSize;
-        int hmacOffset = encryptedData.Length - HmacSize;
+        int saltEnd = 1 + _options.SaltSize;
+        int ivEnd = saltEnd + IvSize;
+        int hmacStart = encryptedData.Length - HmacSize;
 
-        byte[] salt = encryptedData[saltOffset..ivOffset];
-        byte[] iv = encryptedData[ivOffset..ciphertextOffset];
-        byte[] ciphertext = encryptedData[ciphertextOffset..hmacOffset];
-        byte[] storedHmac = encryptedData[hmacOffset..];
+        byte[] salt = encryptedData[1..saltEnd];
+        byte[] iv = encryptedData[saltEnd..ivEnd];
+        byte[] ciphertext = encryptedData[ivEnd..hmacStart];
+        byte[] storedHmac = encryptedData[hmacStart..];
 
         var (encryptionKey, hmacKey) = _keyDerivationService.DeriveKeys(password, salt, KeySize);
 
-        byte[] computedHmac = HMACSHA256.HashData(hmacKey, encryptedData[..hmacOffset]);
+        byte[] computedHmac = HMACSHA256.HashData(hmacKey, encryptedData[..hmacStart]);
         if (!CryptographicOperations.FixedTimeEquals(computedHmac, storedHmac))
         {
             throw new WrongPasswordException("Wrong password or the file was modified");
