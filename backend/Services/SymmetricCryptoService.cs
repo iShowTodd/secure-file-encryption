@@ -34,7 +34,7 @@ public abstract class SymmetricCryptoService : ICryptoService
 
         byte[] iv = RandomNumberGenerator.GetBytes(IvSize);
 
-        using var algorithm = CreateAlgorithm();
+        using var algorithm = CreateAlgorithm(); // DES.Create / AES.Create the object will dispose after we finish the process
         algorithm.Key = encryptionKey;
         byte[] ciphertext = algorithm.EncryptCbc(data, iv, PaddingMode.PKCS7);
 
